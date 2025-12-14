@@ -1,0 +1,5 @@
+{
+  "name": "Facebook Focus Mode",
+  "description": "A Chrome Extension to hide distracting elements on Facebook (Feed, Stories, Reels) to improve productivity.",
+  "requestFramePermissions": []
+}
