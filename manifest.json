@@ -3,16 +3,23 @@
   "name": "Facebook Focus Mode",
   "version": "1.0.0",
   "description": "Hide distractions like Feed, Stories, and Reels on Facebook.",
-  "permissions": [
-    "storage",
-    "activeTab"
-  ],
-  "host_permissions": [
-    "*://*.facebook.com/*"
-  ],
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["*://*.facebook.com/*"],
+  "icons": {
+    "16": "icon-16.png",
+    "24": "icon-24.png",
+    "32": "icon-32.png",
+    "128": "icon-128.png"
+  },
   "action": {
     "default_popup": "index.html",
-    "default_title": "Focus Mode Settings"
+    "default_title": "Focus Mode Settings",
+    "default_icon": {
+      "16": "icon-16.png",
+      "24": "icon-24.png",
+      "32": "icon-32.png",
+      "128": "icon-128.png"
+    }
   },
   "content_scripts": [
     {
