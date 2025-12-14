@@ -17,9 +17,11 @@ const DEFAULT_SETTINGS = {
   hideStories: true,
   hideReels: true,
   hideRightRail: true,
+  hideLeftRail: false,
   hideMarketplace: false,
   hideWatch: false,
   hideGaming: false,
+  hideCommentsShareInfo: false,
 };
 
 // CSS Selectors for Facebook elements
@@ -56,12 +58,7 @@ const CSS_SELECTORS: Record<string, string[]> = {
     'div[data-pagelet="Watch"]',
   ],
   hideGaming: ['a[href*="/gaming/"]', 'div[data-pagelet="Gaming"]'],
-  hideCommentsShareInfo: [
-    ".x9f619 .x1ja2u2z",
-    'div[aria-label="Chia sẻ"]',
-    'div[class*="commentable_item"]',
-    'div[class*="shareable_item"]',
-  ],
+  hideCommentsShareInfo: [],
 };
 
 // --- Types ---
@@ -84,6 +81,43 @@ interface MessagePayload {
 }
 
 // --- Helper Functions ---
+
+function findElementByText(
+  text: string,
+  selector = "span.html-span"
+): HTMLElement[] | [] {
+  const elements = document.querySelectorAll(selector);
+  return Array.from(elements).filter(
+    (el) => el.children.length === 0 && el.textContent.includes(text)
+  ) as HTMLElement[] | [];
+}
+
+/**
+ * Runs the logic to find and hide comment/share text counts
+ */
+const hideDistractionMetrics = () => {
+  // Hide "Share" / "Chia sẻ" counts
+  const shareElements = findElementByText("chia sẻ");
+  if (shareElements.length > 0) {
+    shareElements.forEach((el) => (el.style.display = "none"));
+  }
+
+  // Hide "Comment" / "Bình luận" counts
+  const commentElements = findElementByText("bình luận");
+  if (commentElements.length > 0) {
+    commentElements.forEach((el) => (el.style.display = "none"));
+  }
+
+  // Optional: Add English support if needed
+  const shareElementsEn = findElementByText("shares");
+  if (shareElementsEn.length > 0) {
+    shareElementsEn.forEach((el) => (el.style.display = "none"));
+  }
+  const commentElementsEn = findElementByText("comments");
+  if (commentElementsEn.length > 0) {
+    commentElementsEn.forEach((el) => (el.style.display = "none"));
+  }
+};
 
 /**
  * Generates the CSS string based on active settings
@@ -127,6 +161,9 @@ const applyStyles = (settings: DistractionSettings) => {
 
 // --- Initialization ---
 
+// We store current settings globally so the observer can access them
+let currentSettings = DEFAULT_SETTINGS;
+
 const init = () => {
   console.log("[FB Focus Mode] Content script loaded.");
 
@@ -135,7 +172,11 @@ const init = () => {
     chrome.storage.local.get([SETTINGS_KEYS.STORAGE_KEY], (result: any) => {
       const savedSettings =
         result[SETTINGS_KEYS.STORAGE_KEY] || DEFAULT_SETTINGS;
+      currentSettings = savedSettings;
       applyStyles(savedSettings);
+      if (savedSettings.hideCommentsShareInfo) {
+        hideDistractionMetrics();
+      }
     });
   }
 
@@ -147,7 +188,11 @@ const init = () => {
           "[FB Focus Mode] Received settings update:",
           message.settings
         );
+        currentSettings = message.settings;
         applyStyles(message.settings);
+        if (message.settings.hideCommentsShareInfo) {
+          hideDistractionMetrics();
+        }
         sendResponse({ status: "ok" });
       }
     }
@@ -165,7 +210,32 @@ const init = () => {
     }
   });
 
-  observer.observe(document.head, { childList: true });
+  observer.observe(document.head, { childList: true, subtree: true });
+
+  // 4. Body Observer: Watch for scroll events (new posts loading)
+  // This fixes the issue where it "doesn't work on scroll"
+  const bodyObserver = new MutationObserver((mutations) => {
+    if (currentSettings.hideCommentsShareInfo) {
+      let shouldScan = false;
+      for (const m of mutations) {
+        if (m.addedNodes.length > 0) {
+          shouldScan = true;
+          break;
+        }
+      }
+      if (shouldScan) {
+        hideDistractionMetrics();
+      }
+    }
+  });
+  bodyObserver.observe(document.body, { childList: true, subtree: true });
+
+  // 5. Interval Backup (Safety net for slow loading elements)
+  setInterval(() => {
+    if (currentSettings.hideCommentsShareInfo) {
+      hideDistractionMetrics();
+    }
+  }, 2000);
 };
 
 // Run initialization
